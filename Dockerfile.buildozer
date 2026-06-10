@@ -1,0 +1,66 @@
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV ANDROID_HOME=/opt/android-sdk
+ENV ANDROID_SDK_ROOT=/opt/android-sdk
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV PATH=$PATH:$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-pip \
+    python3-venv \
+    git \
+    zip \
+    unzip \
+    wget \
+    curl \
+    openjdk-17-jdk \
+    autoconf \
+    automake \
+    libtool \
+    pkg-config \
+    zlib1g-dev \
+    libncurses5-dev \
+    libncursesw5-dev \
+    cmake \
+    libffi-dev \
+    libssl-dev \
+    lld \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Android command-line tools (2023 version - reliable URL)
+RUN mkdir -p $ANDROID_HOME/cmdline-tools && \
+    wget -q https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip \
+        -O /tmp/cmdtools.zip && \
+    unzip -q /tmp/cmdtools.zip -d /tmp/cmdtools_extracted && \
+    mv /tmp/cmdtools_extracted/cmdline-tools $ANDROID_HOME/cmdline-tools/latest && \
+    rm -rf /tmp/cmdtools.zip /tmp/cmdtools_extracted
+
+# Accept all SDK licenses and install required SDK components
+RUN yes | sdkmanager --licenses > /dev/null 2>&1 || true && \
+    sdkmanager \
+        "platform-tools" \
+        "platforms;android-33" \
+        "build-tools;33.0.2" \
+        "ndk;25.2.9519653"
+
+# Fix: Buildozer looks for sdkmanager at the old tools/bin path.
+# Modern SDK puts it under cmdline-tools/latest/bin — create a symlink.
+RUN mkdir -p /opt/android-sdk/tools/bin && \
+    ln -sf /opt/android-sdk/cmdline-tools/latest/bin/sdkmanager /opt/android-sdk/tools/bin/sdkmanager && \
+    ln -sf /opt/android-sdk/cmdline-tools/latest/bin/avdmanager /opt/android-sdk/tools/bin/avdmanager
+
+# Install Python build dependencies
+RUN pip3 install --upgrade \
+    buildozer \
+    cython==0.29.37 \
+    virtualenv
+
+# Set up working directory
+WORKDIR /home/user/hostcwd
+
+# Run buildozer - skipping root check, pointing to pre-installed SDK
+ENV BUILDOZER_WARN_ON_ROOT=0
+CMD ["buildozer", "android", "debug"]

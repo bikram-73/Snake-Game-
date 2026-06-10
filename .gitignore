@@ -1,0 +1,17 @@
+# Build artifacts
+.buildozer/
+p4a-packages/
+
+# APK binaries (large files - keep locally, download from Releases on GitHub)
+bin/
+
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+
+# User data
+high_score.txt
+
+# macOS
+.DS_Store
